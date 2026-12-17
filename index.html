@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mannequin</title>
+<meta name="description" content="Mannequin: a funny 3D party game where faceless store mannequins sneak through a department store at night and freeze whenever the guard's flashlight lands on them. Play solo, up to four players on one keyboard and gamepads, or as the guard.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root { --ink: #f4efe6; --dim: #b9b2a6; --gold: #e8c27a; --panel: rgba(14, 16, 22, 0.78); --line: rgba(255, 240, 210, 0.14); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07090e; color: var(--ink); font: 15px/1.45 'DM Sans', system-ui, sans-serif; user-select: none; }
+  #app canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
+  body.fp #app canvas { cursor: none; }
+  .serif { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* loading & fatal */
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #07090e; z-index: 50; transition: opacity .8s; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading h1 { font: 400 64px 'DM Serif Display', Georgia, serif; letter-spacing: .14em; margin: 0; }
+  #loading p { color: var(--dim); }
+  #fatal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #07090e; z-index: 60; padding: 40px; text-align: center; }
+
+  /* menus */
+  #menu { position: fixed; inset: 0; display: none; z-index: 20; pointer-events: none; }
+  #menu.on { display: block; }
+  .screen { display: none; position: absolute; pointer-events: auto; }
+  .screen.on { display: block; animation: rise .45s cubic-bezier(.2,.8,.2,1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  #title { left: 7vw; top: 50%; transform: translateY(-50%); max-width: 520px; }
+  #title.on { animation: none; }
+  #title h1 { font: 400 clamp(56px, 9vw, 112px)/0.9 'DM Serif Display', Georgia, serif; margin: 0 0 6px; letter-spacing: .02em; text-shadow: 0 6px 40px rgba(0,0,0,.6); }
+  #title .tag { color: var(--gold); font-size: 18px; margin: 0 0 34px; }
+  .stack { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .btn { background: var(--panel); border: 1px solid var(--line); padding: 13px 22px; border-radius: 999px; backdrop-filter: blur(8px); transition: transform .15s, background .15s, border-color .15s; font-weight: 500; }
+  .btn:hover { transform: translateX(4px); border-color: rgba(232,194,122,.6); background: rgba(30,28,26,.85); }
+  .btn.primary { background: var(--gold); color: #1a140c; border-color: var(--gold); font-weight: 700; }
+  .btn.primary:hover { background: #f2d495; }
+  .btn small { opacity: .7; font-weight: 400; margin-left: 6px; }
+  .card { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 92vw); max-height: 88vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 28px 32px; backdrop-filter: blur(14px); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  .card.on { animation: pop .35s cubic-bezier(.2,.8,.2,1); }
+  @keyframes pop { from { opacity: 0; transform: translate(-50%, -47%); } }
+  .card.wide { width: min(760px, 94vw); }
+  .card::-webkit-scrollbar { width: 8px; } .card::-webkit-scrollbar-track { background: transparent; } .card::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 4px; }
+  .card { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+  #night-list { display: grid; gap: 8px; margin-bottom: 14px; }
+  .night { display: grid; grid-template-columns: 54px 1fr auto; gap: 14px; align-items: center; text-align: left; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px; }
+  .night:not(:disabled):hover { border-color: rgba(232,194,122,.7); background: rgba(232,194,122,.1); }
+  .night:disabled { opacity: .38; cursor: default; }
+  .night .no { font: 400 26px 'DM Serif Display', Georgia, serif; color: var(--gold); text-align: center; }
+  .night b { display: block; font-size: 16px; } .night span { color: var(--dim); font-size: 13px; }
+  .night .st { color: var(--gold); font-size: 18px; letter-spacing: 2px; } .night .st i { font-style: normal; opacity: .25; }
+  .stars { font-size: 34px; color: var(--gold); letter-spacing: 6px; margin: -6px 0 12px; } .stars i { font-style: normal; opacity: .22; }
+  .card h2 { font: 400 38px/1.05 'DM Serif Display', Georgia, serif; margin: 0 0 6px; }
+  .card .sub { color: var(--dim); margin: 0 0 20px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 14px 0; }
+  .row label { color: var(--dim); }
+  .seg { display: inline-flex; background: rgba(255,255,255,.06); border-radius: 999px; padding: 3px; }
+  .seg button { background: none; border: 0; padding: 7px 14px; border-radius: 999px; color: var(--dim); }
+  .seg button.on { background: var(--ink); color: #15120e; font-weight: 700; }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; flex-wrap: wrap; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th { text-align: left; color: var(--dim); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.05); }
+  td i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+  .howto p { margin: 8px 0; } .howto b { color: var(--gold); font-weight: 500; }
+  input[type=range] { width: 220px; accent-color: var(--gold); }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); }
+  .awards { padding-left: 18px; color: var(--dim); } .awards b { color: var(--ink); font-weight: 500; }
+  .note { color: var(--dim); font-size: 13px; margin-top: 14px; }
+
+  /* HUD */
+  #hud { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  #clock { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 22px 7px; backdrop-filter: blur(8px); }
+  #clock b { font: 400 26px/1 'DM Serif Display', Georgia, serif; display: block; }
+  #clock span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  #scores { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 12px; padding: 6px 14px; min-width: 120px; backdrop-filter: blur(8px); }
+  .chip b { font: 400 24px 'DM Serif Display', Georgia, serif; margin-right: 8px; color: var(--c); }
+  .lives { display: flex; align-items: center; gap: 5px; padding-left: 4px; }
+  .lives i { width: 12px; height: 18px; border-radius: 6px 6px 3px 3px; background: #f3f0ea; box-shadow: 0 0 8px rgba(255,255,255,.4); }
+  .lives span { font-size: 12px; color: var(--dim); margin-left: 6px; }
+  #badges { position: absolute; top: 18px; right: 18px; }
+  .acc { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; display: flex; align-items: center; gap: 6px; backdrop-filter: blur(8px); }
+  .acc span { font-size: 12px; color: var(--dim); margin-right: 6px; }
+  .acc i { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffe7a8, #c9932f); box-shadow: 0 0 10px rgba(255,200,90,.5); }
+  .acc i.used { background: rgba(255,255,255,.12); box-shadow: none; }
+  #meters { position: absolute; inset: 0; }
+  .meter { position: absolute; left: 0; top: 0; width: 54px; height: 7px; margin: -4px 0 0 -27px; background: rgba(0,0,0,.55); border-radius: 4px; border: 1px solid rgba(255,255,255,.25); will-change: transform; transition: opacity .2s; }
+  .meter i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ffd36a, #ff3b30); border-radius: 3px; }
+  .meter em { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-style: normal; color: #ffd36a; font-size: 14px; text-shadow: 0 0 6px #000; }
+  .meter.idle { opacity: .35; } .meter.idle i { background: var(--c); }
+  .meter.hot { animation: shake .12s infinite; border-color: #ff3b30; }
+  .meter b { position: absolute; left: 0; bottom: -5px; height: 3px; background: #6ec8ff; border-radius: 2px; box-shadow: 0 0 6px #6ec8ff; }
+  .meter s { position: absolute; left: 0; top: -5px; height: 3px; background: #fff; border-radius: 2px; text-decoration: none; }
+  .meter em { white-space: nowrap; font-weight: 700; letter-spacing: .04em; }
+  .meter[data-cls="lit"] em { color: #fff; font-size: 12px; text-shadow: 0 0 8px #ffd36a, 0 0 2px #000; }
+  .meter[data-cls="cam"] em { color: #ff6a5e; font-size: 12px; }
+  .meter[data-cls="match"] em { color: #111; background: #fff; padding: 2px 9px; border-radius: 999px; font-size: 13px; top: -26px; text-shadow: none; box-shadow: 0 0 14px rgba(255,255,255,.6); }
+  .chip.rival { min-width: 0; padding: 6px 10px; opacity: .92; } .chip.rival b { font-size: 20px; }
+  .chip.mini { min-width: 0; padding: 6px 10px; border-left-color: #ffe6b0; font-size: 13px; } .chip.mini.nerve { border-left-color: #6ec8ff; color: #bfe6ff; }
+  .chip small { color: var(--dim); margin-left: 6px; }
+  .toast.tip { max-width: min(620px, 86vw); text-align: center; border-color: #6ec8ff; background: rgba(10,30,52,.88); border-radius: 16px; line-height: 1.35; }
+  @keyframes shake { 50% { margin-left: -25px; } }
+  #toasts { position: absolute; top: 12.5%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .toast { background: var(--panel); border: 1px solid var(--line); padding: 10px 22px; border-radius: 999px; font-weight: 500; opacity: 0; transform: translateY(10px) scale(.96); transition: all .35s cubic-bezier(.2,.8,.2,1); backdrop-filter: blur(8px); }
+  .toast.in { opacity: 1; transform: none; }
+  .toast.out { opacity: 0; transform: translateY(-10px); }
+  .toast.big { font: 400 28px 'DM Serif Display', Georgia, serif; padding: 11px 28px; }
+  .toast.bad { background: rgba(120,20,16,.85); border-color: #ff5a4e; font: 400 24px 'DM Serif Display', Georgia, serif; padding: 9px 26px; }
+  .toast.good { background: rgba(26,80,40,.85); border-color: #74e07a; }
+  .toast.warn { border-color: #ffc93c; color: #ffe2a0; }
+  .toast.small { font-size: 13px; padding: 6px 16px; }
+  #hint { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); color: var(--dim); font-size: 13px; background: rgba(0,0,0,.35); padding: 5px 14px; border-radius: 999px; white-space: nowrap; }
+  #wheel { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .25s; display: flex; gap: 4px; align-items: center; translate: -50% 0; width: max-content; }
+  #wheel.on { opacity: 1; }
+  #test.card { width: min(880px, 95vw); }
+  .trows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+  .trows .row { margin: 6px 0; }
+  @media (max-width: 760px) { .trows { grid-template-columns: 1fr; } }
+  #test-nights { display: flex; flex-wrap: wrap; gap: 6px; }
+  #test-nights button { min-width: 0; padding: 6px 10px; font-size: 12px; }
+  table.keys { margin-top: 14px; font-size: 12.5px; border-collapse: collapse; width: 100%; }
+  table.keys th { color: #111; background: #e9e2d0; border-radius: 5px; padding: 1px 7px; font-weight: 700; width: 1%; }
+  table.keys td { padding: 4px 10px 4px 6px; opacity: .85; font-size: 12px; }
+  #testbar { position: absolute; right: 14px; bottom: 14px; font-size: 11.5px; line-height: 1.55; background: rgba(10,12,18,.72); border: 1px solid rgba(110,200,255,.45); border-radius: 10px; padding: 7px 11px; display: none; pointer-events: none; }
+  #testbar b { color: #6ec8ff; letter-spacing: .08em; }
+  #testbar i { font-style: normal; color: #111; background: #e9e2d0; border-radius: 4px; padding: 0 5px; margin-right: 5px; font-weight: 700; }
+  body.testing #testbar { display: block; }
+  #wheel span { white-space: nowrap; font-size: 11px; background: rgba(10,10,14,.82); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); }
+  #wheel span.d1 { opacity: .75; } #wheel span.d2 { opacity: .4; font-size: 10px; }
+  #wheel span.want { border-color: #fff; box-shadow: 0 0 10px #fff; color: #fff; opacity: 1; }
+  #wheel span.on { background: var(--c); color: #111; font-weight: 700; font-size: 14px; border-color: var(--c); }
+  #cross { display: none; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 2px solid rgba(255,255,255,.55); border-radius: 50%; transition: all .12s; }
+  #cross::after { content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; background: #fff; border-radius: 50%; }
+  #cross.hot { border-color: #ffc93c; transform: scale(1.35); box-shadow: 0 0 14px rgba(255,201,60,.6); }
+  #flash { position: absolute; inset: 0; opacity: 0; }
+  #flash.red { animation: fl .6s; background: radial-gradient(circle, transparent 40%, rgba(255,40,30,.45)); }
+  @keyframes fl { 15% { opacity: 1; } }
+  #flash.dark { animation: dk 1.3s; background: #000; }
+  @keyframes dk { 0% { opacity: 0; } 12%, 80% { opacity: .96; } 100% { opacity: 0; } }
+  @media (max-width: 700px) { #hint { display: none; } .chip { min-width: 0; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="loading"><h1>MANNEQUIN</h1><p id="loading-msg">Building the store...</p></div>
+<div id="fatal"><div><h2 class="serif">The store couldn't open</h2><p></p></div></div>
+
+<div id="hud">
+  <div id="meters"></div>
+  <div id="wheel"></div>
+  <div id="clock"></div>
+  <div id="scores"></div>
+  <div id="badges"></div>
+  <div id="toasts"></div>
+  <div id="cross"></div>
+  <div id="flash"></div>
+  <div id="hint"></div>
+  <div id="testbar"></div>
+</div>
+
+<div id="menu">
+  <div class="screen" id="title">
+    <h1>Mannequin</h1>
+    <p class="tag">The night shift. The flashlight. Don't. Move.</p>
+    <div class="stack">
+      <button class="btn primary" data-go="nights">7 Nights <small>solo story</small></button>
+      <button class="btn" data-go="setup-sneak">Free play <small>1 to 4 players</small></button>
+      <button class="btn" data-go="setup-guard">Be the guard <small>solo</small></button>
+      <button class="btn" data-go="test">Test mode <small>everything on, nothing saved</small></button>
+      <button class="btn" data-go="howto">How to play</button>
+      <button class="btn" data-go="settings">Settings</button>
+    </div>
+  </div>
+
+  <div class="screen card wide" id="nights">
+    <h2>7 Nights</h2>
+    <p class="sub">Each night the store adds something new. Win a night to unlock the next. Your stars are saved on this device.</p>
+    <div id="night-list"></div>
+    <p class="note">Stars: 1 for winning, 1 for never getting busted, 1 for blending in with 3 matched poses.</p>
+    <div class="actions"><button class="btn" data-go="title">Back</button></div>
+  </div>
+
+  <div class="screen card" id="setup-sneak">
+    <h2>Free play</h2>
+    <p class="sub">You're a mannequin. Grab items with red tags and walk them out the front door. Move only while the light is off you.</p>
+    <div class="row"><label>Players on this computer</label><div class="seg" id="seg-players"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+    <div class="row" id="row-rivals"><label>Rival thieves</label><div class="seg" id="seg-rivals"><button data-v="0">None</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+    <div class="row"><label>Guard</label><div class="seg" id="seg-diff"><button data-v="0">Sleepy</button><button data-v="1">Alert</button><button data-v="2">Paranoid</button></div></div>
+    <table id="controls"></table>
+    <p class="note">Solo: first to 6 points wins, with 3 spare bodies. The rival thieves are bots who steal from the same shelves. Party: most points at dawn wins. Three or four players bring a second guard.</p>
+    <div class="actions"><button class="btn" data-go="title">Back</button><button class="btn primary" id="go-sneak">Start the night</button></div>
+  </div>
+
+  <div class="screen card" id="setup-guard">
+    <h2>Be the guard</h2>
+    <p class="sub">Some of these mannequins are alive. They only move when you aren't looking. Catch them all before they carry 6 items out, and don't accuse the wrong one three times.</p>
+    <div class="row"><label>Mannequins</label><div class="seg" id="seg-diff-g"><button data-v="0">3, slow</button><button data-v="1">4</button><button data-v="2">5, quick</button></div></div>
+    <table><tr><th>Look</th><td>Mouse (click the game first), or Q / E and arrow keys</td></tr><tr><th>Walk</th><td>W A S D, Shift to hurry</td></tr><tr><th>Accuse</th><td>Click or Space with the ring on a mannequin</td></tr></table>
+    <p class="note">The clue: a living mannequin wobbles a tiny bit when your light first lands on it, and it may be standing differently than it was. Every half minute or so the lights blink out for a "Who moved?" round: spot the display mannequin that changed. Guesses there cost no strikes, and every third in a row wins back a stolen item.</p>
+    <div class="actions"><button class="btn" data-go="title">Back</button><button class="btn primary" id="go-guard">Start the shift</button></div>
+  </div>
+
+  <div class="screen card wide" id="test">
+    <h2>Test mode</h2>
+    <p class="sub">One player, every feature switched on. Nothing here changes your saved stars.</p>
+    <div class="trows">
+    <div class="row"><label>Rival thieves</label><div class="seg" id="seg-t-rivals"><button data-v="0">None</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+    <div class="row"><label>Security cameras</label><div class="seg" id="seg-t-cams"><button data-v="0">None</button><button data-v="2">2</button><button data-v="4">4</button></div></div>
+    <div class="row"><label>Guards</label><div class="seg" id="seg-t-guards"><button data-v="1">1</button><button data-v="2">2</button></div></div>
+    <div class="row"><label>Guard dog</label><div class="seg" id="seg-t-dog"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <div class="row"><label>Guard</label><div class="seg" id="seg-t-diff"><button data-v="0">Sleepy</button><button data-v="1">Alert</button><button data-v="2">Paranoid</button></div></div>
+    <div class="row"><label>Can't get busted</label><div class="seg" id="seg-t-god"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    </div>
+    <div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="btn primary" id="go-test">Play as a thief</button><button class="btn" id="go-test-guard">Play as the guard</button></div>
+    <p class="sub" style="margin:14px 0 6px">Or jump into any of the 7 nights, all unlocked:</p>
+    <div id="test-nights"></div>
+    <table class="keys"><tr><th>1</th><td>Guard's light finds you</td><th>2</th><td>+1 bauble</td><th>3</th><td>Can't get busted on / off</td><th>4</th><td>Dog barks at you</td></tr><tr><th>5</th><td>Skip ahead an hour</td><th>6</th><td>Who moved? now (guard)</td><th>0</th><td>End the night as a win</td><th>Esc</th><td>Pause</td></tr></table>
+    <div class="actions"><button class="btn" data-go="title">Back</button></div>
+  </div>
+
+  <div class="screen card howto" id="howto">
+    <h2>How to play</h2>
+    <p><b>Freeze.</b> The guard's flashlight is the only thing that matters. Moving inside the beam fills your meter, and a full meter means you're busted.</p>
+    <p><b>Stopping is instant.</b> Let go of the keys and you freeze mid-step, even on one leg. You relax into your pose once the light is off you.</p>
+    <p><b>Match the pose.</b> When the beam lands on you, a white bar and a pose name pop up: copy the nearest display mannequin's pose with Q / E before the bar runs out. Changing pose doesn't count as moving while you match, and pulling it off wipes the guard's suspicion and earns a bauble. Miss it and he gets suspicious.</p>
+    <p><b>Nerve.</b> Holding perfectly still in the light fills the blue bar, faster when the guard is close. Each full bar banks a bonus point, paid when you carry an item out. Get busted and the bank is gone.</p>
+    <p><b>Throw a bauble</b> (F, or Enter for player 2, Y on a gamepad) past the guard. He turns toward the clatter and his light leaves you. Throwing inside the beam is risky: it counts as a twitch.</p>
+    <p><b>The guard remembers.</b> If he looks back and you're somewhere else, or standing differently, he gets suspicious. Three accusations per guard, and the real mannequins move around too, so he gets it wrong a lot. Heads will roll.</p>
+    <p><b>Tiptoe</b> to stay quiet. Footsteps and clicking joints make the guard come looking.</p>
+    <p><b>Steal.</b> Walk into an item with a red tag to grab it, then carry it out the front door under the green exit sign. Gold watches are worth 2.</p>
+    <p><b>Rival thieves</b> play by the same rules, and the guard busts them too. Cameras turn red-coned patches of floor into no-move zones, and the dog smells anyone who stands close to it for long.</p>
+    <div class="actions"><button class="btn primary" data-go="title">Got it</button></div>
+  </div>
+
+  <div class="screen card" id="settings">
+    <h2>Settings</h2>
+    <div class="row"><label>Graphics</label><div class="seg" id="seg-quality"><button data-v="auto">Auto</button><button data-v="high">High</button><button data-v="medium">Medium</button><button data-v="low">Low</button></div></div>
+    <div class="row"><label>Brightness</label><input type="range" id="bright" min="0.6" max="2.2" step="0.05"></div>
+    <div class="row"><label>Store music</label><input type="checkbox" id="chk-music"></div>
+    <div class="row"><label>Sound</label><input type="checkbox" id="chk-sound"></div>
+    <p class="note">Now drawing at: <span id="tier-label"></span>. Auto lowers the graphics if the game runs slowly. M mutes, Esc pauses.</p>
+    <div class="actions"><button class="btn primary" data-go="title">Done</button></div>
+  </div>
+
+  <div class="screen card" id="pause">
+    <h2>Paused</h2>
+    <p class="sub">Everyone is holding very still.</p>
+    <div class="actions"><button class="btn" data-go="title">Quit to menu</button><button class="btn primary" id="resume">Keep playing</button></div>
+  </div>
+
+  <div class="screen card" id="results">
+    <div id="res-body"></div>
+    <div class="actions"><button class="btn" data-go="title">Menu</button><button class="btn" id="again">Play again</button><button class="btn primary" id="next-night">Next night</button></div>
+  </div>
+</div>
+
+<script type="module" src="./game.js"></script>
+</body>
+</html>
