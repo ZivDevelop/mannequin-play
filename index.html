@@ -33,6 +33,7 @@
   #title.on { animation: none; }
   #title h1 { font: 400 clamp(56px, 9vw, 112px)/0.9 'DM Serif Display', Georgia, serif; margin: 0 0 6px; letter-spacing: .02em; text-shadow: 0 6px 40px rgba(0,0,0,.6); }
   #title .tag { color: var(--gold); font-size: 18px; margin: 0 0 34px; }
+  #title .here { margin: -26px 0 22px; font-size: 13px; color: #8fe3a7; min-height: 1em; }
   .stack { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
   .btn { background: var(--panel); border: 1px solid var(--line); padding: 13px 22px; border-radius: 999px; backdrop-filter: blur(8px); transition: transform .15s, background .15s, border-color .15s; font-weight: 500; }
   .btn:hover { transform: translateX(4px); border-color: rgba(232,194,122,.6); background: rgba(30,28,26,.85); }
@@ -140,6 +141,34 @@
   #flash.red { animation: fl .6s; background: radial-gradient(circle, transparent 40%, rgba(255,40,30,.45)); }
   @keyframes fl { 15% { opacity: 1; } }
   #flash.dark { animation: dk 1.3s; background: #000; }
+  #flash.scare { animation: sc .9s; background: radial-gradient(circle, transparent 25%, rgba(120,0,0,.55) 75%, rgba(0,0,0,.85)); }
+  @keyframes sc { 0% { opacity: 1 } 15% { opacity: .9 } 100% { opacity: 0 } }
+  /* first person */
+  #litglow { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .12s; box-shadow: inset 0 0 90px 14px rgba(255,214,150,.42); display: none; }
+  #litglow.hot { box-shadow: inset 0 0 110px 22px rgba(255,226,170,.6); }
+  body.fpsneak #litglow { display: block; }
+  #vig { position: fixed; inset: 0; z-index: 5; pointer-events: none; display: none; background: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 28%, rgba(0,0,0,.5) 62%, rgba(0,0,0,.9) 100%); }
+  body.fpsneak #vig { display: block; }
+  #compass { position: absolute; top: 74px; left: 50%; translate: -50% 0; display: none; flex-direction: column; align-items: center; gap: 2px; color: #6dff9c; font-size: 12px; letter-spacing: .04em; text-shadow: 0 1px 6px #000; pointer-events: none; }
+  #compass i { font-style: normal; font-size: 20px; line-height: 1; filter: drop-shadow(0 0 6px rgba(80,255,140,.7)); }
+  #tags { position: absolute; inset: 0; pointer-events: none; }
+  #tags .tag { position: absolute; left: 0; top: 0; display: none; }
+  #tags .tag > * { position: absolute; left: 0; translate: -50% 0; white-space: nowrap; }
+  #tags .tag b { bottom: 0; font: 600 12px 'DM Sans', sans-serif; text-shadow: 0 1px 4px #000; }
+  #tags .tag q { bottom: 20px; quotes: none; width: max-content; max-width: 260px; white-space: normal; text-align: center; font: 500 13px/1.3 'DM Sans', sans-serif; color: #f4efe6; background: rgba(16,18,24,.86); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; padding: 6px 10px; }
+  #tags .tag.far { opacity: .45; }
+  #chat { position: absolute; left: 16px; bottom: 56px; width: min(380px, 44vw); display: none; flex-direction: column; gap: 4px; pointer-events: none; }
+  body.fpsneak #chat { display: flex; }
+  #chathead { font: 500 11px 'DM Sans', sans-serif; color: rgba(255,255,255,.55); letter-spacing: .03em; }
+  #chatlog { display: flex; flex-direction: column; gap: 3px; }
+  #chatlog .line { font: 400 14px/1.35 'DM Sans', sans-serif; color: #efeae2; background: rgba(10,12,16,.6); border-radius: 8px; padding: 4px 9px; transition: opacity 1.5s; text-shadow: 0 1px 3px #000; }
+  #chatlog .line b { font-weight: 600; margin-right: 6px; }
+  #chatlog .line.faint { opacity: .6; font-style: italic; }
+  #chatlog .line.old { opacity: 0; }
+  #chatlog .line.me { background: rgba(40,44,56,.7); }
+  #chatin { display: none; pointer-events: auto; font: 400 14px 'DM Sans', sans-serif; color: #fff; background: rgba(10,12,16,.88); border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 8px 10px; outline: none; }
+  #chat.typing #chatin { display: block; }
+  #chat.typing .line.old { opacity: .5; }
   @keyframes dk { 0% { opacity: 0; } 12%, 80% { opacity: .96; } 100% { opacity: 0; } }
   @media (max-width: 700px) { #hint { display: none; } .chip { min-width: 0; } }
 </style>
@@ -150,6 +179,7 @@
 <div id="loading"><h1>MANNEQUIN</h1><p id="loading-msg">Building the store...</p></div>
 <div id="fatal"><div><h2 class="serif">The store couldn't open</h2><p></p></div></div>
 
+<div id="vig"></div>
 <div id="hud">
   <div id="meters"></div>
   <div id="wheel"></div>
@@ -161,12 +191,17 @@
   <div id="flash"></div>
   <div id="hint"></div>
   <div id="testbar"></div>
+  <div id="tags"></div>
+  <div id="litglow"></div>
+  <div id="compass"><i>▲</i><span></span></div>
+  <div id="chat"><div id="chathead"></div><div id="chatlog"></div><input id="chatin" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Say something to anyone near you"></div>
 </div>
 
 <div id="menu">
   <div class="screen" id="title">
     <h1>Mannequin</h1>
     <p class="tag">The night shift. The flashlight. Don't. Move.</p>
+    <p class="here" id="here"></p>
     <div class="stack">
       <button class="btn primary" data-go="nights">7 Nights <small>solo story</small></button>
       <button class="btn" data-go="setup-sneak">Free play <small>1 to 4 players</small></button>
@@ -192,7 +227,7 @@
     <div class="row" id="row-rivals"><label>Rival thieves</label><div class="seg" id="seg-rivals"><button data-v="0">None</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
     <div class="row"><label>Guard</label><div class="seg" id="seg-diff"><button data-v="0">Sleepy</button><button data-v="1">Alert</button><button data-v="2">Paranoid</button></div></div>
     <table id="controls"></table>
-    <p class="note">Solo: first to 6 points wins, with 3 spare bodies. The rival thieves are bots who steal from the same shelves. Party: most points at dawn wins. Three or four players bring a second guard.</p>
+    <p class="note">One player plays in first person, in the dark: first to 6 points wins, with 3 spare bodies, and the rival thieves are bots. Two to four players share this screen and see the store from above: most points at dawn wins.</p>
     <div class="actions"><button class="btn" data-go="title">Back</button><button class="btn primary" id="go-sneak">Start the night</button></div>
   </div>
 
@@ -219,12 +254,15 @@
     <div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="btn primary" id="go-test">Play as a thief</button><button class="btn" id="go-test-guard">Play as the guard</button></div>
     <p class="sub" style="margin:14px 0 6px">Or jump into any of the 7 nights, all unlocked:</p>
     <div id="test-nights"></div>
-    <table class="keys"><tr><th>1</th><td>Guard's light finds you</td><th>2</th><td>+1 bauble</td><th>3</th><td>Can't get busted on / off</td><th>4</th><td>Dog barks at you</td></tr><tr><th>5</th><td>Skip ahead an hour</td><th>6</th><td>Who moved? now (guard)</td><th>0</th><td>End the night as a win</td><th>Esc</th><td>Pause</td></tr></table>
+    <table class="keys"><tr><th>1</th><td>Guard's light finds you</td><th>2</th><td>+1 bauble</td><th>3</th><td>Can't get busted on / off</td><th>4</th><td>Dog barks at you</td></tr><tr><th>5</th><td>Skip ahead an hour</td><th>6</th><td>Who moved? now (guard)</td><th>7</th><td>A scare, right now</td><th>0</th><td>End the night as a win</td></tr></table>
     <div class="actions"><button class="btn" data-go="title">Back</button></div>
   </div>
 
   <div class="screen card howto" id="howto">
     <h2>How to play</h2>
+    <p><b>You're inside a mannequin, in the dark.</b> Playing alone, you see through its eyes. Move the mouse (click the game first) or use the arrow keys to look around, and W A S D to walk. You can barely see: the guard's flashlight, the green exit sign and the red camera lights are most of what there is. When the beam finds you, the edges of the screen glow white.</p>
+    <p><b>Things happen in the dark.</b> Figures turn to watch you, footsteps come up behind you, and sometimes something falls over and the guard goes to look.</p>
+    <p><b>Proximity chat.</b> Press T to talk. Only people standing near you hear you, and the further away they are, the more words they miss. Anyone who has this game open on Claude at the same time is in the store with you. The bot thieves mutter too, if you get close.</p>
     <p><b>Freeze.</b> The guard's flashlight is the only thing that matters. Moving inside the beam fills your meter, and a full meter means you're busted.</p>
     <p><b>Stopping is instant.</b> Let go of the keys and you freeze mid-step, even on one leg. You relax into your pose once the light is off you.</p>
     <p><b>Match the pose.</b> When the beam lands on you, a white bar and a pose name pop up: copy the nearest display mannequin's pose with Q / E before the bar runs out. Changing pose doesn't count as moving while you match, and pulling it off wipes the guard's suspicion and earns a bauble. Miss it and he gets suspicious.</p>
@@ -243,6 +281,7 @@
     <div class="row"><label>Brightness</label><input type="range" id="bright" min="0.6" max="2.2" step="0.05"></div>
     <div class="row"><label>Store music</label><input type="checkbox" id="chk-music"></div>
     <div class="row"><label>Sound</label><input type="checkbox" id="chk-sound"></div>
+    <div class="row"><label>Your name in chat</label><input type="text" id="chat-name" maxlength="16" spellcheck="false" style="width:160px"></div>
     <p class="note">Now drawing at: <span id="tier-label"></span>. Auto lowers the graphics if the game runs slowly. M mutes, Esc pauses.</p>
     <div class="actions"><button class="btn primary" data-go="title">Done</button></div>
   </div>
